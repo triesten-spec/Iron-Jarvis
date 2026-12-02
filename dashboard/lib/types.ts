@@ -476,6 +476,23 @@ export interface Project {
   active?: boolean;
 }
 
+/** GET /projects/{id}/repo — live git status for the project's folder,
+ *  computed on every call (never cached server-side). `is_repo: false`
+ *  covers both "no folder" and "folder isn't a git repo". */
+export interface RepoInfo {
+  is_repo: boolean;
+  root?: string;
+  branch?: string;
+  detached?: boolean;
+  dirty?: boolean;
+  dirty_count?: number;
+  ahead?: number | null;
+  behind?: number | null;
+  upstream?: string | null;
+  remote?: string | null;
+  head_message?: string;
+}
+
 /* ---- Connections (LLM connect: API key + OAuth) -------------------------- */
 export interface Connection {
   provider: string;

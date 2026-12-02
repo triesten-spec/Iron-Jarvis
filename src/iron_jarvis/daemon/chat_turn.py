@@ -1245,6 +1245,19 @@ async def run_chat_turn(platform, personas: dict, body) -> dict[str, Any]:
         # context spine. MIRROR NOTE (lock-step): stream copy in routes/chat.py.
         if (resolved_proj.root or "").strip():
             block += f"\n\nProject folder: {resolved_proj.root.strip()}"
+            # GIT REPO (v1.172.0): lock-step copy of agents/runtime.py's
+            # _project_context injection. MIRROR NOTE: edit chat_turn.py,
+            # routes/chat.py's stream copy, and agents/runtime.py together.
+            try:
+                from ..projects.repo_info import arepo_info, format_repo_line
+
+                repo_line = format_repo_line(
+                    await arepo_info(resolved_proj.root.strip())
+                )
+                if repo_line:
+                    block += f"\n{repo_line}"
+            except Exception:  # noqa: BLE001 — must never break a chat turn
+                pass
         # Knowledge keyed off the turn's composed recall query (short
         # follow-ups inherit the conversation's subject — see
         # _compose_recall_query); ground() retrieves the relevant items.

@@ -203,7 +203,7 @@ class AgentRuntime:
             db.merge(run)
             db.commit()
 
-    def _project_context(self, session: Session) -> str:
+    async def _project_context(self, session: Session) -> str:
         """The context-spine block for a project-tagged session: the project's
         brief + the last few sibling sessions' outcomes (bounded)."""
         from sqlmodel import select
@@ -238,6 +238,18 @@ class AgentRuntime:
             lines.append(f"Project brief: {project.brief.strip()[:2000]}")
         if project.root.strip():
             lines.append(f"Project folder: {project.root.strip()}")
+            # GIT REPO (v1.172.0): best-effort, off the event loop — a hung or
+            # missing git must never break a run. MIRROR NOTE (lock-step): the
+            # same arepo_info/format_repo_line call lands in daemon/chat_turn.py
+            # and daemon/routes/chat.py's streaming copy — edit all three.
+            try:
+                from ..projects.repo_info import arepo_info, format_repo_line
+
+                repo_line = format_repo_line(await arepo_info(project.root.strip()))
+                if repo_line:
+                    lines.append(repo_line)
+            except Exception:  # noqa: BLE001 — the spine must never break a run
+                pass
         # Project KNOWLEDGE — the whole base when small, else the parts relevant
         # to this task (cosine over the stored vectors). Best-effort.
         try:
@@ -423,7 +435,7 @@ class AgentRuntime:
         # of "what the user is working on". Bounded; never blocks a run.
         if session.project_id:
             try:
-                system_prompt += self._project_context(session)
+                system_prompt += await self._project_context(session)
             except Exception:  # noqa: BLE001 — the spine must never break a run
                 pass
         # ENVIRONMENT: agents kept mistaking the scratch workspace for the

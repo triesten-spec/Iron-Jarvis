@@ -23,6 +23,7 @@ import {
   ChevronRight,
   Folder,
   FolderOpen,
+  GitBranch,
   History,
   Images,
   MessageSquare,
@@ -45,7 +46,7 @@ import { ProjectTasks } from "@/components/project/ProjectTasks";
 import { KnowledgePanel } from "@/components/project/KnowledgePanel";
 import { FilePickerModal } from "@/components/FilePickerModal";
 import { ConfirmButton } from "@/components/ui";
-import type { ModelOption, Project, SessionView } from "@/lib/types";
+import type { ModelOption, Project, RepoInfo, SessionView } from "@/lib/types";
 import {
   Card,
   Badge,
@@ -312,6 +313,14 @@ function ProjectWorkspaceInner({
   // so the checkboxes can never offer something the PATCH would reject.
   const ltm = useApi<{ active: string[] }>("/ltm/sources");
   const ltmSources = ltm.data?.active ?? [];
+  // Live git status for the project's folder — null path when there's no
+  // folder yet so this never fires a doomed request. Re-fetches whenever the
+  // root changes (e.g. the user just set/changed it).
+  const projectRoot = detail.data?.project?.root ?? "";
+  const repo = useApi<RepoInfo>(
+    projectRoot ? `/projects/${encodeURIComponent(id)}/repo` : null,
+    [projectRoot]
+  );
 
   const project = detail.data?.project;
   const offline = detail.error && detail.error.status === 0;
@@ -693,6 +702,30 @@ function ProjectWorkspaceInner({
                       >
                         <AlertTriangle size={10} className="shrink-0" /> folder missing / moved —
                         update it
+                      </span>
+                    )}
+                    {/* Git repo chip — silent when the folder isn't a repo
+                        (most project folders aren't). Dirty state colors the
+                        chip the same way the amber folder warning does. */}
+                    {repo.data?.is_repo && (
+                      <span
+                        title={
+                          repo.data.dirty
+                            ? `${repo.data.dirty_count} uncommitted change(s)`
+                            : "Clean working tree"
+                        }
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono font-medium ${
+                          repo.data.dirty
+                            ? "border-amber-400/30 bg-amber-400/[0.12] text-amber-500"
+                            : "border-white/10 bg-white/[0.03] text-zinc-400"
+                        }`}
+                      >
+                        <GitBranch size={10} className="shrink-0" />
+                        {repo.data.branch}
+                        {repo.data.dirty ? ` · ${repo.data.dirty_count}` : ""}
+                        {repo.data.ahead || repo.data.behind
+                          ? ` · ↑${repo.data.ahead ?? 0}↓${repo.data.behind ?? 0}`
+                          : ""}
                       </span>
                     )}
                     <button

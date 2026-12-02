@@ -459,6 +459,26 @@ def register(app: FastAPI, d) -> None:
             raise HTTPException(status_code=404, detail="no such knowledge item")
         return {"deleted": knowledge_id}
 
+    @app.get("/projects/{project_id}/repo")
+    async def project_repo(project_id: str) -> dict[str, Any]:
+        """Live git status for the project's folder — branch, dirty count,
+        ahead/behind, remote. Computed on EVERY call (never cached/stored):
+        git state changes outside Iron Jarvis constantly, so a stored copy
+        would go stale the moment the user switches branches in a terminal.
+        ``{"is_repo": False}`` when there's no folder or it isn't a repo —
+        never a 4xx for that, since "not a repo" is a normal project state."""
+        from ...core.models import Project
+        from ...projects.repo_info import arepo_info
+
+        with session_scope(d.platform.engine) as db:
+            project = db.get(Project, project_id)
+        if project is None:
+            raise HTTPException(status_code=404, detail="no such project")
+        if not (project.root or "").strip():
+            return {"is_repo": False}
+        info = await arepo_info(project.root.strip())
+        return info if info is not None else {"is_repo": False}
+
     @app.post("/projects/{project_id}/task")
     async def run_project_task(project_id: str, body: ProjectTaskBody) -> dict[str, Any]:
         """Plain-text task INSIDE the project's folder, with a chosen
